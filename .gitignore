@@ -1,0 +1,6 @@
+# Build outputs
+/poc/gtok-poc
+.build/
+
+# macOS
+.DS_Store
