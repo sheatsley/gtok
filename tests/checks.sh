@@ -13,10 +13,11 @@ cd "$(dirname "$0")/.."
 NS=gtok-check
 NS2=gtok-check2
 NS_PIPE=gtok-check-pipe
-A=gtok-dummy-aaaa
-B=gtok-dummy-bbbb
-C=gtok-dummy-cccc
-D=gtok-dummy-dddd
+# Typed tokens are short to avoid typos; pasted ones are put on the clipboard for you
+A=k7q2
+B=m3x9
+C=gtok-dummy-p5w8
+D=gtok-dummy-r4z6
 GPG=/opt/homebrew/bin/gpg
 LOG=$(mktemp -t gtok-check)
 GTOK=""
@@ -30,6 +31,7 @@ step() { printf '\n\033[1m== %s\033[0m\n' "$1"; }
 say() { printf '  %s\n' "$@"; }
 ask() { local reply; read -r -p "  $1 [y/n] " reply </dev/tty; [[ $reply == [yY]* ]]; }
 sha() { printf %s "$1" | shasum -a 256 | cut -d' ' -f1; }
+leaks() { [[ $1 == *"$A"* || $1 == *"$B"* || $1 == *"$C"* || $1 == *"$D"* ]]; }
 exists() { security find-generic-password -s "gtok:$1" -a "$2" >/dev/null 2>&1; }
 stop() { say "Stopping: later checks depend on this one."; cleanup; exit 1; }
 cleanup() {
@@ -104,8 +106,10 @@ step "--set: replacing requires --force"
 say "This should fail immediately. If a prompt appears, press Enter (that is a failure)."
 err=$("$GTOK" --set "$NS" TOKEN_B 2>&1); rc=$?
 if [[ $rc != 0 && $err == *"--force"* ]]; then pass "refused to replace without --force"; else fail "replace without --force: rc=$rc, '$err'"; fi
-say "Type $C for TOKEN_B (twice)."
-if "$GTOK" --set --force "$NS" TOKEN_B 2>/dev/null; then pass "--force replaced TOKEN_B"; else fail "--set --force failed"; fi
+printf %s "$C" | pbcopy
+say "The new value for TOKEN_B is on your clipboard. PASTE it (Cmd-V, then Enter) at both prompts."
+if "$GTOK" --set --force "$NS" TOKEN_B 2>/dev/null; then pass "--force replaced TOKEN_B; pasting at both prompts works"; else fail "--set --force failed"; fi
+if [[ -z $(pbpaste) ]]; then pass "clipboard cleared after the token was confirmed"; else fail "clipboard still holds '$(pbpaste)'"; fi
 
 # Piped input must be ignored: the prompt still reads the terminal
 step "--set: piped input is ignored"
@@ -115,7 +119,8 @@ if exists "$NS_PIPE" PIPE_VAR; then fail "a token was stored from piped input"; 
 
 # A second namespace, for combining
 step "--set: second namespace"
-say "Type $D for TOKEN_C (twice)."
+printf %s "$D" | pbcopy
+say "TOKEN_C's value is on your clipboard. PASTE it (Cmd-V, then Enter) at both prompts."
 if "$GTOK" --set "$NS2" TOKEN_C 2>/dev/null; then pass "stored TOKEN_C in $NS2"; else fail "--set $NS2 failed"; stop; fi
 
 # Listing shows names and today's date, never values
@@ -128,7 +133,7 @@ if [[ $listing == *"$NS"* && $listing == *TOKEN_A* && $listing == *TOKEN_B* && $
 else
     fail "listing is missing expected entries"
 fi
-if [[ $listing == *gtok-dummy* ]]; then fail "TOKEN VALUE IN LISTING"; else pass "no values in listing"; fi
+if leaks "$listing"; then fail "TOKEN VALUE IN LISTING"; else pass "no values in listing"; fi
 one=$("$GTOK" --list "$NS2" 2>&1)
 if [[ $one == *TOKEN_C* && $one != *TOKEN_A* ]]; then pass "--list NAMESPACE filters"; else fail "--list $NS2 printed '$one'"; fi
 
@@ -153,7 +158,7 @@ if ! "$GTOK" gtok-no-such-namespace /usr/bin/true 2>/dev/null; then pass "unknow
 "$GTOK" "$NS" /bin/sh -c 'exit 42'; rc=$?
 if [[ $rc == 42 ]]; then pass "exit code passes through"; else fail "expected exit 42, got $rc"; fi
 err=$("$GTOK" "$NS" /nonexistent/command 2>&1); rc=$?
-if [[ $rc == 127 && $err != *gtok-dummy* ]]; then pass "missing command exits 127 without leaking tokens"; else fail "missing command: rc=$rc"; fi
+if [[ $rc == 127 ]] && ! leaks "$err"; then pass "missing command exits 127 without leaking tokens"; else fail "missing command: rc=$rc"; fi
 
 # After exec, only the command's own arguments remain
 "$GTOK" "$NS" /bin/sleep 5 &
@@ -165,7 +170,7 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do
     sleep 0.5
 done
 if [[ $args == "/bin/sleep 5" ]]; then pass "gtok replaced by the command; argv is just '/bin/sleep 5'"; else fail "unexpected argv: '$args'"; fi
-if [[ $args == *gtok-dummy* ]]; then fail "TOKEN VISIBLE IN ARGV"; fi
+if leaks "$args"; then fail "TOKEN VISIBLE IN ARGV"; fi
 wait "$pid" 2>/dev/null
 
 # Removing tokens

@@ -50,7 +50,7 @@ Tokens are grouped into namespaces. Each token is stored under a namespace and
 the environment variable name it will be injected as.
 
 ```sh
-# Store a token (prompts twice, input hidden)
+# Store a token (prompts twice, input hidden; clears the clipboard afterward)
 gtok --set github GITHUB_TOKEN
 
 # Run a command with every token in a namespace
@@ -98,6 +98,8 @@ arguments, and to limit plaintext exposure to the process that needs it.
 
 - Tokens can only be entered at a hidden terminal prompt; piped input is
   ignored, and entry fails without a terminal.
+- The clipboard is cleared after each token is entered, so a pasted token does
+  not remain on it.
 - Every stored token is GPG-encrypted. There is no plaintext storage mode.
 - No command prints a stored token.
 - Plaintext is exchanged with GPG only over pipes, never through arguments or

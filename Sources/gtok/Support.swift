@@ -23,6 +23,7 @@ let usageText = """
 /// (1 by default; 2 for usage errors). Never returns. Messages must never
 /// contain token material.
 func fail(_ message: String, status: Int32 = 1) -> Never {
+    if clipboardPending { clearClipboard() }
     FileHandle.standardError.write(Data("gtok: \(message)\n".utf8))
     exit(status)
 }
