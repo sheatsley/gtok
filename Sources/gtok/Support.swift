@@ -15,6 +15,7 @@ let usageText = """
     usage: gtok NAMESPACE[,NAMESPACE...] COMMAND [ARGS...]
            gtok --set [--force] NAMESPACE VAR [VAR...]
            gtok --unset NAMESPACE VAR [VAR...]
+           gtok --move FROM TO VAR [VAR...]
            gtok --list [NAMESPACE]
            gtok --help | --version
     """

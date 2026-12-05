@@ -88,6 +88,15 @@ func keychainLoadCiphertext(namespace: String, variable: String) -> [UInt8] {
     return Array(record.dropFirst(recordPrefix.count))
 }
 
+/// Move an item to another namespace by changing its service attribute in
+/// place. Takes the source namespace, variable, and destination namespace.
+/// The item's data and ACL are untouched, so nothing is decrypted.
+func keychainRename(namespace: String, variable: String, to destination: String) {
+    let changes = [kSecAttrService as String: servicePrefix + destination]
+    let status = SecItemUpdate(itemQuery(namespace: namespace, variable: variable) as CFDictionary, changes as CFDictionary)
+    guard status == errSecSuccess else { fail("keychain move failed: \(describe(status))") }
+}
+
 /// Delete one item. Takes the namespace and variable.
 func keychainDelete(namespace: String, variable: String) {
     let status = SecItemDelete(itemQuery(namespace: namespace, variable: variable) as CFDictionary)

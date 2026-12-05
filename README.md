@@ -65,6 +65,9 @@ gtok --set --force github GITHUB_TOKEN
 # List namespaces, variables, and creation dates (never values)
 gtok --list
 
+# Move a token to another namespace (also renames namespaces)
+gtok --move oldname github GITHUB_TOKEN
+
 # Remove a token
 gtok --unset github GITHUB_TOKEN
 ```
@@ -74,6 +77,7 @@ gtok --unset github GITHUB_TOKEN
 | `gtok NS[,NS...] COMMAND [ARGS...]` | Decrypt every token in the namespaces, set them, and `exec` the command. The exit status is the command's. |
 | `gtok --set [--force] NS VAR [VAR...]` | Prompt for and store tokens. Existing tokens are only replaced with `--force`. |
 | `gtok --unset NS VAR [VAR...]` | Remove tokens. |
+| `gtok --move FROM TO VAR [VAR...]` | Move tokens between namespaces without decrypting them. Refuses if `TO` already has the variable. |
 | `gtok --list [NS]` | List namespaces, variables, and creation dates. |
 | `gtok --help`, `gtok --version` | Show usage or version. |
 

@@ -12,6 +12,8 @@ cd "$(dirname "$0")/.."
 
 NS=gtok-check
 NS2=gtok-check2
+NS3=gtok-check3
+NS4=gtok-check4
 NS_PIPE=gtok-check-pipe
 # Typed tokens are short to avoid typos; pasted ones are put on the clipboard for you
 A=k7q2
@@ -39,6 +41,8 @@ cleanup() {
         "$GTOK" --unset "$NS" TOKEN_A >/dev/null 2>&1
         "$GTOK" --unset "$NS" TOKEN_B >/dev/null 2>&1
         "$GTOK" --unset "$NS2" TOKEN_C >/dev/null 2>&1
+        "$GTOK" --unset "$NS3" TOKEN_C >/dev/null 2>&1
+        "$GTOK" --unset "$NS4" TOKEN_C >/dev/null 2>&1
         "$GTOK" --unset "$NS_PIPE" PIPE_VAR >/dev/null 2>&1
     fi
     rm -rf "$LOG" /tmp/gtok-variant /tmp/gtok-variant-build /tmp/gtok-noruntime
@@ -172,6 +176,23 @@ done
 if [[ $args == "/bin/sleep 5" ]]; then pass "gtok replaced by the command; argv is just '/bin/sleep 5'"; else fail "unexpected argv: '$args'"; fi
 if leaks "$args"; then fail "TOKEN VISIBLE IN ARGV"; fi
 wait "$pid" 2>/dev/null
+
+# Moving tokens between namespaces without decrypting them
+step "--move"
+if ! "$GTOK" --move "$NS2" "$NS2" TOKEN_C 2>/dev/null; then pass "same source and destination is an error"; else fail "moved into the same namespace"; fi
+if ! "$GTOK" --move "$NS2" "$NS4" NO_SUCH_VAR 2>/dev/null; then pass "moving a missing token is an error"; else fail "moved a missing token"; fi
+printf %s "$D" | pbcopy
+say "A conflicting TOKEN_C value is on your clipboard. PASTE it (Cmd-V, then Enter) at both prompts."
+if "$GTOK" --set "$NS3" TOKEN_C 2>/dev/null; then pass "stored a conflicting TOKEN_C in $NS3"; else fail "--set $NS3 failed"; fi
+err=$("$GTOK" --move "$NS2" "$NS3" TOKEN_C 2>&1); rc=$?
+if [[ $rc != 0 && $err == *"already set"* ]] && exists "$NS2" TOKEN_C; then pass "refused to overwrite in the destination; source untouched"; else fail "conflicting move: rc=$rc, '$err'"; fi
+"$GTOK" --unset "$NS3" TOKEN_C >/dev/null 2>&1
+say "The next two moves should not show a macOS Keychain dialog. (A YubiKey prompt for the decrypt check in between is fine.)"
+if "$GTOK" --move "$NS2" "$NS4" TOKEN_C 2>/dev/null && exists "$NS4" TOKEN_C && ! exists "$NS2" TOKEN_C; then pass "moved TOKEN_C to $NS4"; else fail "--move to $NS4 failed"; fi
+got=$("$GTOK" "$NS4" /bin/sh -c 'printf %s "$TOKEN_C" | shasum -a 256 | cut -d" " -f1')
+if [[ $got == "$(sha "$D")" ]]; then pass "moved token still decrypts to the right value"; else fail "moved token has the wrong value"; fi
+if "$GTOK" --move "$NS4" "$NS2" TOKEN_C 2>/dev/null && exists "$NS2" TOKEN_C; then pass "moved TOKEN_C back"; else fail "move back failed"; stop; fi
+if ask "Did a macOS Keychain dialog appear during the moves?"; then fail "a move prompted"; else pass "moves needed no Keychain approval"; fi
 
 # Removing tokens
 step "--unset"

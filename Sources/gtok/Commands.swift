@@ -1,4 +1,4 @@
-// The four commands: set, unset, list, and run.
+// The commands: set, unset, move, list, and run.
 
 import Darwin
 import Foundation
@@ -50,6 +50,29 @@ func commandUnset(namespace: String, variables: [String]) {
     for variable in variables {
         keychainDelete(namespace: namespace, variable: variable)
         note("removed \(namespace)/\(variable)")
+    }
+}
+
+/// Move tokens from one namespace to another without decrypting them. Takes
+/// the source namespace, destination namespace, and variable names. Every
+/// check runs before the first move, so a refused command changes nothing.
+func commandMove(from source: String, to destination: String, variables: [String]) {
+    // Validate all names up front
+    for namespace in [source, destination] where !isValidNamespace(namespace) { fail("invalid namespace '\(namespace)'") }
+    guard source != destination else { fail("source and destination are the same namespace") }
+    for variable in variables where !isValidVariable(variable) { fail("invalid variable name '\(variable)'") }
+    guard Set(variables).count == variables.count else { fail("a variable is listed more than once") }
+
+    // Require every variable in the source and none in the destination
+    let missing = variables.filter { !keychainExists(namespace: source, variable: $0) }
+    guard missing.isEmpty else { fail("not set: \(missing.map { "\(source)/\($0)" }.joined(separator: ", "))") }
+    let taken = variables.filter { keychainExists(namespace: destination, variable: $0) }
+    guard taken.isEmpty else { fail("already set: \(taken.map { "\(destination)/\($0)" }.joined(separator: ", "))") }
+
+    // Rename each item in place
+    for variable in variables {
+        keychainRename(namespace: source, variable: variable, to: destination)
+        note("moved \(source)/\(variable) to \(destination)/\(variable)")
     }
 }
 

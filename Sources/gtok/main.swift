@@ -26,6 +26,9 @@ case "--set":
 case "--unset":
     guard arguments.count >= 3 else { usageError() }
     commandUnset(namespace: arguments[1], variables: Array(arguments[2...]))
+case "--move":
+    guard arguments.count >= 4 else { usageError() }
+    commandMove(from: arguments[1], to: arguments[2], variables: Array(arguments[3...]))
 case "--list":
     guard arguments.count <= 2 else { usageError() }
     commandList(namespace: arguments.count == 2 ? arguments[1] : nil)
