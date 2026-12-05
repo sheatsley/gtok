@@ -5,9 +5,7 @@ injects them into a single command's environment at launch. Scripts keep
 reading ordinary environment variables; nothing needs to be exported, and no
 `.env` file sits on disk.
 
-> **Status:** proof of concept. The `poc/` directory contains a minimal
-> prototype used to validate the design. The full command-line interface is
-> not yet available.
+> **Status:** early development (v0.1.0). Interfaces may change.
 
 ## How it works
 
@@ -28,29 +26,68 @@ gtok implements no cryptography of its own.
 
 ## Requirements
 
-- macOS on Apple Silicon
+- macOS 13 or later on Apple Silicon
 - Xcode Command Line Tools
 - GnuPG installed with Homebrew (`/opt/homebrew/bin/gpg`) and a default key
   capable of encryption; a smartcard-backed key is recommended
 
-## Usage (proof of concept)
+## Installation
+
+Build from source and copy the binary to a directory on your `PATH`:
 
 ```sh
-# Build and sign the prototype
-./poc/build.sh
-
-# Store a token (prompts twice, input hidden)
-./poc/gtok-poc set github
-
-# Run a command with the token in GITHUB_TOKEN
-./poc/gtok-poc run github GITHUB_TOKEN -- gh auth status
-
-# Remove a token
-./poc/gtok-poc delete github
+git clone https://github.com/sheatsley/gtok.git
+cd gtok
+./scripts/build.sh
+cp "$(swift build -c release --show-bin-path)/gtok" /usr/local/bin/
 ```
 
-`./poc/checks.sh` builds the prototype and runs its acceptance tests
-interactively using a dummy token.
+`build.sh` compiles a release build and signs it with the hardened runtime.
+
+## Usage
+
+Tokens are grouped into namespaces. Each token is stored under a namespace and
+the environment variable name it will be injected as.
+
+```sh
+# Store a token (prompts twice, input hidden)
+gtok --set github GITHUB_TOKEN
+
+# Run a command with every token in a namespace
+gtok github gh auth status
+
+# Combine namespaces
+gtok github,openai python3 script.py
+
+# Replace an existing token
+gtok --set --force github GITHUB_TOKEN
+
+# List namespaces, variables, and creation dates (never values)
+gtok --list
+
+# Remove a token
+gtok --unset github GITHUB_TOKEN
+```
+
+| Command | Description |
+|---|---|
+| `gtok NS[,NS...] COMMAND [ARGS...]` | Decrypt every token in the namespaces, set them, and `exec` the command. The exit status is the command's. |
+| `gtok --set [--force] NS VAR [VAR...]` | Prompt for and store tokens. Existing tokens are only replaced with `--force`. |
+| `gtok --unset NS VAR [VAR...]` | Remove tokens. |
+| `gtok --list [NS]` | List namespaces, variables, and creation dates. |
+| `gtok --help`, `gtok --version` | Show usage or version. |
+
+Namespaces may contain letters, digits, `.`, `_`, and `-`, and may not start
+with `-`. A variable defined in more than one of the namespaces passed to a
+single command is an error.
+
+Each token is a Keychain item with service `gtok:<namespace>` and account
+`<VAR>`; the item's value is the GPG ciphertext.
+
+## Testing
+
+`./tests/checks.sh` builds gtok and runs interactive acceptance tests against
+throwaway namespaces using dummy tokens. It exits nonzero if any check fails.
 
 ## Security model
 
