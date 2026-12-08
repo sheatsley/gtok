@@ -39,7 +39,7 @@ Build from source and copy the binary to a directory on your `PATH`:
 git clone https://github.com/sheatsley/gtok.git
 cd gtok
 ./scripts/build.sh
-cp "$(swift build -c release --show-bin-path)/gtok" /usr/local/bin/
+cp "$(swift build -c release --show-bin-path)/gtok" /opt/homebrew/bin/
 ```
 
 `build.sh` compiles a release build and signs it with the hardened runtime.
