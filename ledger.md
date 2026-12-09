@@ -15,6 +15,12 @@ gets blocked.
       handled by another project.
 - [ ] Workstream 3: add CLAUDE.md and this ledger (PR open, 2026-12-08).
 
+## Decisions
+
+- Allowed imports: Security, Foundation, Darwin, and AppKit (clipboard
+  clearing only). Any new import needs Ryan's sign-off (2026-12-09).
+- README install path is `/opt/homebrew/bin` (2026-12-08).
+
 ## Later
 
 - Apple Developer account, leading to the data-protection/iCloud keychain

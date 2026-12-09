@@ -43,8 +43,10 @@ Project status, open TODOs and decisions are tracked in `ledger.md`.
 
 ## Locked decisions
 
-- Swift and Security.framework only: no third-party dependencies, no
-  deprecated Apple APIs, no custom crypto.
+- Swift with only these Apple frameworks: Security, Foundation, Darwin, and
+  AppKit (used only to clear the clipboard). Any new import needs Ryan's
+  sign-off. No third-party dependencies, no deprecated Apple APIs, no custom
+  crypto.
 - Authentication is delegated entirely to gpg, gpg-agent, pinentry and the
   YubiKey.
 - Keep the codebase small. Out of scope: GUI, notifications, audit logs,
