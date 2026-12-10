@@ -8,11 +8,13 @@ gets blocked.
 - [x] Merge single-token namespaces with `--move` (confirmed 2026-12-08).
 - [x] Workstream 3: add CLAUDE.md and this ledger (PR 1, 2026-12-09).
 - [x] Two-week personal trial: no friction found (2026-12-09).
+- [x] Signed `v0.1.0` tag on f7d21a5 (2026-12-10).
 
 ## Open
 
-- [ ] Signed `v0.1.0` tag (made locally by Ryan).
-- [ ] Build-from-source formula in `sheatsley/homebrew-tap`, after the tag.
+- [ ] Build-from-source formula `gtok` in `sheatsley/homebrew-tap`, pinned
+  to the v0.1.0 tarball. Source of truth is `packaging/homebrew/gtok.rb`;
+  tap PR open, awaiting Ryan's local `brew` checks and merge.
 
 ## Decisions
 
@@ -20,7 +22,8 @@ gets blocked.
   clearing only). Any new import needs Ryan's sign-off (2026-12-09).
 - README install path is `/opt/homebrew/bin` (2026-12-08).
 - gtok owns its own Homebrew contribution in `sheatsley/homebrew-tap`
-  (2026-12-09).
+  (2026-12-09). The formula lives in `packaging/homebrew/` and is copied to
+  the tap's `Formula/gtok.rb` unchanged (2026-12-10).
 
 ## Later
 

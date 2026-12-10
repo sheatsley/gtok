@@ -33,7 +33,13 @@ gtok implements no cryptography of its own.
 
 ## Installation
 
-Build from source and copy the binary to a directory on your `PATH`:
+With [Homebrew](https://brew.sh), which builds gtok from source:
+
+```sh
+brew install sheatsley/tap/gtok
+```
+
+Or build from source and copy the binary to a directory on your `PATH`:
 
 ```sh
 git clone https://github.com/sheatsley/gtok.git
