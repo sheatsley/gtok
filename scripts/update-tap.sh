@@ -48,7 +48,10 @@ cd "$tap_dir"
 [ "$(git symbolic-ref --short HEAD)" = main ] || die "$tap_dir is not on main"
 [ -z "$(git status --porcelain)" ] || die "$tap_dir has uncommitted changes"
 git pull --quiet --ff-only origin main
-git verify-commit --raw HEAD 2>&1 | grep -q "VALIDSIG $tap_key" \
+# (the last VALIDSIG field is the primary key, which also covers its subkeys)
+status=$(git verify-commit --raw HEAD 2>&1) || die "tap HEAD has no good signature"
+echo "$status" | awk -v key="$tap_key" \
+  '$1 == "[GNUPG:]" && $2 == "VALIDSIG" && $NF == key { ok = 1 } END { exit !ok }' \
   || die "tap HEAD is not signed by $tap_key"
 
 # Fill in the formula, check it, and confirm before publishing
