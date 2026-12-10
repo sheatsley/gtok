@@ -1,0 +1,71 @@
+#!/bin/sh
+# Publish a gtok release to the Homebrew tap (sheatsley/tap). Run on the Mac
+# after the signed vVERSION tag is pushed. It checks that the tag is signed and
+# that GitHub's tarball matches it, fills in packaging/homebrew/gtok.rb, runs
+# the tap's checks, shows the diff, and on confirmation commits it (signed) to
+# the tap's main branch and pushes.
+#
+# usage: scripts/update-tap.sh [VERSION]   (default: the version in the source)
+# TAP_DIR overrides the tap checkout (default: ~/repos/homebrew-tap).
+set -eu
+cd "$(dirname "$0")/.."
+repo=$(pwd)
+
+die() { echo "update-tap: $*" >&2; exit 1; }
+# Put the tap's formula back as committed (or remove a new one)
+restore() {
+  if git cat-file -e HEAD:Formula/gtok.rb 2>/dev/null; then
+    git checkout HEAD -- Formula/gtok.rb
+  else
+    git rm --quiet --cached --ignore-unmatch Formula/gtok.rb
+    rm -f Formula/gtok.rb
+  fi
+}
+
+tap_key=D4FA4A5C5DA6CCB90433D9921A2405C9E6BFBE34
+tap_dir=${TAP_DIR:-$HOME/repos/homebrew-tap}
+version=${1:-$(sed -n 's/^let gtokVersion = "\([0-9.]*\)"$/\1/p' Sources/gtok/Support.swift)}
+tag="v$version"
+url="https://github.com/sheatsley/gtok/archive/refs/tags/$tag.tar.gz"
+echo "$version" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+' || die "bad version: $version"
+
+# The tag must be on GitHub, unchanged, and signed by a key gpg trusts
+git fetch --quiet origin "refs/tags/$tag:refs/tags/$tag" || die "no tag $tag on origin"
+git verify-tag "$tag" || die "$tag is not signed"
+
+# GitHub's tarball must hold exactly the tagged tree
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+curl --fail --silent --show-error --location --proto '=https' --output "$work/src.tar.gz" "$url"
+sha256=$(shasum -a 256 "$work/src.tar.gz" | cut -d ' ' -f 1)
+mkdir "$work/github" "$work/tag"
+tar -xzf "$work/src.tar.gz" -C "$work/github"
+git archive --prefix="gtok-$version/" "$tag" | tar -x -C "$work/tag"
+diff -r "$work/github" "$work/tag" >/dev/null || die "GitHub tarball differs from $tag"
+
+# The tap must be a clean, up-to-date main whose HEAD Ryan signed
+cd "$tap_dir"
+[ "$(git symbolic-ref --short HEAD)" = main ] || die "$tap_dir is not on main"
+[ -z "$(git status --porcelain)" ] || die "$tap_dir has uncommitted changes"
+git pull --quiet --ff-only origin main
+git verify-commit --raw HEAD 2>&1 | grep -q "VALIDSIG $tap_key" \
+  || die "tap HEAD is not signed by $tap_key"
+
+# Fill in the formula, check it, and confirm before publishing
+sed -e "s/@VERSION@/$version/g" -e "s/@SHA256@/$sha256/g" \
+  "$repo/packaging/homebrew/gtok.rb" > Formula/gtok.rb
+if [ -z "$(git status --porcelain Formula/gtok.rb)" ]; then
+  echo "Formula/gtok.rb is already at $version"
+  exit 0
+fi
+make check || { restore; die "tap checks failed"; }
+git add --intent-to-add Formula/gtok.rb
+git --no-pager diff Formula/gtok.rb
+printf 'Commit and push gtok %s to the tap? [y/N] ' "$version"
+read -r answer
+if [ "$answer" != y ]; then
+  restore
+  die "cancelled; tap left unchanged"
+fi
+git commit --quiet --gpg-sign="$tap_key" -m "feat(gtok): update formula to $version" Formula/gtok.rb
+git push origin main

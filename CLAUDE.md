@@ -24,6 +24,11 @@ Project status, open TODOs and decisions are tracked in `ledger.md`.
   dialogs; uses throwaway `gtok-check*` namespaces and dummy tokens; exits
   nonzero on any failure).
 - Install: `cp "$(swift build -c release --show-bin-path)/gtok" /opt/homebrew/bin/`
+- Release to the tap: `scripts/update-tap.sh [VERSION]` after the signed tag
+  is pushed. It verifies the tag and GitHub's tarball, fills in
+  `packaging/homebrew/gtok.rb`, runs the tap's `make check`, shows the diff,
+  then commits (signed) and pushes to the tap's `main` on confirmation.
+  `TAP_DIR` overrides the tap checkout (default `~/repos/homebrew-tap`).
 - Every rebuild changes the code signature, so macOS shows one "Always Allow"
   Keychain prompt per stored token on next use.
 

@@ -9,12 +9,12 @@ gets blocked.
 - [x] Workstream 3: add CLAUDE.md and this ledger (PR 1, 2026-12-09).
 - [x] Two-week personal trial: no friction found (2026-12-09).
 - [x] Signed `v0.1.0` tag on f7d21a5 (2026-12-10).
+- [x] Build-from-source formula `gtok` in `sheatsley/homebrew-tap`, pinned
+  to the v0.1.0 tarball (tap PR 2, 2026-12-10).
 
 ## Open
 
-- [ ] Build-from-source formula `gtok` in `sheatsley/homebrew-tap`, pinned
-  to the v0.1.0 tarball. Source of truth is `packaging/homebrew/gtok.rb`;
-  tap PR open, awaiting Ryan's local `brew` checks and merge.
+- [ ] `scripts/update-tap.sh`: first real run is the next release.
 
 ## Decisions
 
@@ -22,8 +22,9 @@ gets blocked.
   clearing only). Any new import needs Ryan's sign-off (2026-12-09).
 - README install path is `/opt/homebrew/bin` (2026-12-08).
 - gtok owns its own Homebrew contribution in `sheatsley/homebrew-tap`
-  (2026-12-09). The formula lives in `packaging/homebrew/` and is copied to
-  the tap's `Formula/gtok.rb` unchanged (2026-12-10).
+  (2026-12-09). The formula template is `packaging/homebrew/gtok.rb`;
+  `scripts/update-tap.sh` fills in the version and checksum and publishes it
+  to the tap as a signed commit on `main` (2026-12-10).
 
 ## Later
 
