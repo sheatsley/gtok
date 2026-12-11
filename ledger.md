@@ -3,6 +3,14 @@
 Kept in sync with the project ledger. Update when work starts, finishes or
 gets blocked.
 
+## Waiting on Ryan
+
+### Check
+- [ ] T-2 Pin the gtok Brewfile in the dotfiles bootstrap
+  Add the `brew:6c343b303c4c3420430f3ccd5ec525cea5266daa83b6783a37c628a12f90ffaa` marker for gtok in the encrypted repo list, then `chezmoi apply`.
+- [ ] T-3 Reinstall gtok from the tap
+  The old copy at /opt/homebrew/bin/gtok is not a keg: `rm /opt/homebrew/bin/gtok && brew install sheatsley/tap/gtok`
+
 ## Done
 
 - [x] Merge single-token namespaces with `--move` (confirmed 2026-12-08).
@@ -14,7 +22,7 @@ gets blocked.
 - [x] Top-level `Brewfile` (`brew "gnupg"`) so the dotfiles bootstrap
   installs gtok's dependency on a new Mac (2026-12-10).
 
-## Open
+## Open TODOs
 
 - [ ] `scripts/update-tap.sh`: first real run is the next release.
 
