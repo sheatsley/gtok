@@ -5,11 +5,7 @@ gets blocked.
 
 ## Waiting on Ryan
 
-### Check
-- [ ] T-2 Pin the gtok Brewfile in the dotfiles bootstrap
-  Add the `brew:6c343b303c4c3420430f3ccd5ec525cea5266daa83b6783a37c628a12f90ffaa` marker for gtok in the encrypted repo list, then `chezmoi apply`.
-- [ ] T-3 Reinstall gtok from the tap
-  The old copy at /opt/homebrew/bin/gtok is not a keg: `rm /opt/homebrew/bin/gtok && brew install sheatsley/tap/gtok`
+None.
 
 ## Done
 
@@ -21,6 +17,10 @@ gets blocked.
   to the v0.1.0 tarball (tap PR 2, 2026-12-10).
 - [x] Top-level `Brewfile` (`brew "gnupg"`) so the dotfiles bootstrap
   installs gtok's dependency on a new Mac (2026-12-10).
+- [x] T-2: Ryan pinned the Brewfile's SHA-256 in the dotfiles bootstrap
+  (2026-12-11).
+- [x] T-3: Ryan reinstalled gtok from the tap as a Homebrew keg
+  (2026-12-11).
 
 ## Open TODOs
 
