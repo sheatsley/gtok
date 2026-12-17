@@ -1,9 +1,10 @@
 #!/bin/sh
 # Publish a gtok release to the Homebrew tap (sheatsley/tap). Run on the Mac
-# after the signed vVERSION tag is pushed. It checks that the tag is signed and
-# that GitHub's tarball matches it, fills in packaging/homebrew/gtok.rb, runs
-# the tap's checks, shows the diff, and on confirmation commits it (signed) to
-# the tap's main branch and pushes.
+# after the signed vVERSION tag is pushed to Gitea, which passes it on to GitHub
+# within seconds. It checks that the tag is signed and that GitHub's tarball
+# matches it, fills in packaging/homebrew/gtok.rb, runs the tap's checks, shows
+# the diff, and on confirmation commits it (signed) to the tap's main branch
+# and pushes.
 #
 # usage: scripts/update-tap.sh [VERSION]   (default: the version in the source)
 # TAP_DIR overrides the tap checkout (default: ~/repos/homebrew-tap).
@@ -29,7 +30,7 @@ tag="v$version"
 url="https://github.com/sheatsley/gtok/archive/refs/tags/$tag.tar.gz"
 echo "$version" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+' || die "bad version: $version"
 
-# The tag must be on GitHub, unchanged, and signed by a key gpg trusts
+# The tag must be on origin, unchanged, and signed by a key gpg trusts
 git fetch --quiet origin "refs/tags/$tag:refs/tags/$tag" || die "no tag $tag on origin"
 git verify-tag "$tag" || die "$tag is not signed"
 
