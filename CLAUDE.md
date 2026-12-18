@@ -4,9 +4,8 @@ A small macOS command-line tool that keeps API tokens as GPG ciphertext in the
 login Keychain and injects them into one launched command, with insecure use
 impossible by design. Tight security comes before everything else.
 
-Open work is in this repository's issues on Gitea; decisions are below.
-`ledger.md` only keeps the `## Waiting on Ryan` section that the Reminders sync
-reads.
+Open work lives only in this repository's issues on Gitea, labeled `todo`,
+`waiting-on-ryan` or `decide`; decisions are below.
 
 ## Toolchain
 
