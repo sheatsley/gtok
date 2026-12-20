@@ -5,7 +5,7 @@ injects them into a single command's environment at launch. Scripts keep
 reading ordinary environment variables; nothing needs to be exported, and no
 `.env` file sits on disk.
 
-> **Status:** early development (v0.1.0). Interfaces may change.
+> **Status:** early development. Interfaces may change.
 
 ## How it works
 

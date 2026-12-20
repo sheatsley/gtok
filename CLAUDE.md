@@ -28,12 +28,21 @@ Only the syntax check runs in Claude's VM; the rest need a Mac.
   dialogs; uses throwaway `gtok-check*` namespaces and dummy tokens; exits
   nonzero on any failure).
 - Install: `cp "$(swift build -c release --show-bin-path)/gtok" /opt/homebrew/bin/`
-- Release to the tap: `scripts/update-tap.sh [VERSION]` after the signed tag
-  is pushed to Gitea and has reached GitHub (seconds later). It verifies the
-  tag and GitHub's tarball, fills in
-  `packaging/homebrew/gtok.rb`, runs the tap's `make check`, shows the diff,
-  then commits (signed) and pushes to the tap's `main` on confirmation.
-  `TAP_DIR` overrides the tap checkout (default `~/repos/homebrew-tap`).
+- `make help` lists the shortcuts: `make build`, `make test`, `make clean`,
+  `make release VERSION=X.Y.Z`.
+- Release: `gtok github make release VERSION=X.Y.Z` on the Mac
+  (`scripts/release.sh`; `gh` needs the GitHub token). It checks that `main` is
+  clean and in sync with Gitea and that `gtokVersion` is X.Y.Z, runs
+  `tests/checks.sh` without the token, makes a signed `vX.Y.Z` tag and pushes
+  it to Gitea, waits until Gitea has passed it on to GitHub, publishes the
+  GitHub release with the `CHANGELOG.md` section as notes, then runs
+  `scripts/update-tap.sh X.Y.Z`. That verifies the tag and GitHub's tarball,
+  fills in `packaging/homebrew/gtok.rb`, runs the tap's `make check`, shows the
+  diff, and commits (signed) and pushes the tap's `main` on confirmation.
+  `TAP_DIR` overrides the tap checkout (default `~/repos/homebrew-tap`). If the
+  tap step fails, the GitHub release is already out: fix `packaging/homebrew/`,
+  merge, and rerun `scripts/update-tap.sh X.Y.Z`. Then
+  `brew update && brew upgrade gtok`.
 - Every rebuild changes the code signature, so macOS shows one "Always Allow"
   Keychain prompt per stored token on next use.
 
@@ -62,10 +71,11 @@ request which of them a change needs, and work from the output Ryan pastes.
   then `git switch main`.
 - Anything that uses gtok itself, the login Keychain, gpg with Ryan's key, or a
   stored token.
-- Releases, after the version bump (`gtokVersion` in
-  `Sources/gtok/Support.swift`) is merged and the checks pass, from an
-  up-to-date `main`: `git tag -s vX.Y.Z -m "gtok vX.Y.Z"`,
-  `git push origin vX.Y.Z`, then `scripts/update-tap.sh`.
+- Releases: Claude's pull request sets `gtokVersion` (both lines) in
+  `Sources/gtok/Support.swift` to X.Y.Z and moves `[Unreleased]` in
+  `CHANGELOG.md` to `[X.Y.Z] - YYYY-MM-DD` with its compare link; once it's
+  merged, from an up-to-date `main`: `gtok github make release VERSION=X.Y.Z`,
+  then `brew update && brew upgrade gtok`.
 - Everything that publishes to `sheatsley/homebrew-tap`. Claude changes the
   formula only through `packaging/homebrew/gtok.rb` here.
 - Approving a changed `Brewfile`: the dotfiles pin its SHA-256, so call out
@@ -90,6 +100,13 @@ Ryan's output covers the rest.
 - gtok owns its formula in `sheatsley/homebrew-tap`. The template is
   `packaging/homebrew/gtok.rb`, and `scripts/update-tap.sh` publishes it.
 - The README's install path is `/opt/homebrew/bin`.
+- Releases follow Ledgerdemain's flow (`make release`, a Keep a Changelog
+  `CHANGELOG.md` with `[Unreleased]` at the top, GitHub releases with its notes),
+  adapted to a formula that builds from source: no binary is attached, and the
+  version lives in `gtokVersion`. (Ryan, 2026-12-19)
+- No Apple Developer account for now, so no data-protection (iCloud) keychain,
+  stable signing or homebrew-core: gtok stays ad-hoc signed with its records in
+  the login Keychain. (Ryan, 2026-12-19)
 - Ideas beyond the ask are proposed to Ryan, never added on their own.
 - The README is public-facing, professional and concise: no design-decision
   notes, and no list of "things gtok can't reach".

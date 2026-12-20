@@ -57,7 +57,8 @@ cleanup
 
 # Argument handling that never touches the Keychain
 step "Command line"
-if [[ $("$GTOK" --version) == "gtok 0.1.0" ]]; then pass "--version"; else fail "--version printed '$("$GTOK" --version)'"; fi
+VERSION=$(sed -n 's/^let gtokVersion = "\([0-9.]*\)"$/\1/p' Sources/gtok/Support.swift)
+if [[ $("$GTOK" --version) == "gtok $VERSION" ]]; then pass "--version"; else fail "--version printed '$("$GTOK" --version)'"; fi
 "$GTOK" >/dev/null 2>&1; rc=$?
 if [[ $rc == 2 ]]; then pass "no arguments is a usage error"; else fail "no arguments: rc=$rc"; fi
 "$GTOK" --bogus >/dev/null 2>&1; rc=$?

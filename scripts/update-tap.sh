@@ -1,10 +1,11 @@
 #!/bin/sh
-# Publish a gtok release to the Homebrew tap (sheatsley/tap). Run on the Mac
-# after the signed vVERSION tag is pushed to Gitea, which passes it on to GitHub
-# within seconds. It checks that the tag is signed and that GitHub's tarball
-# matches it, fills in packaging/homebrew/gtok.rb, runs the tap's checks, shows
-# the diff, and on confirmation commits it (signed) to the tap's main branch
-# and pushes.
+# Publish a gtok release to the Homebrew tap (sheatsley/tap). Called by
+# release.sh once the signed vVERSION tag has reached GitHub. It checks that
+# the tag is signed and that GitHub's tarball matches it, fills in
+# packaging/homebrew/gtok.rb, runs the tap's checks, shows the diff, and on
+# confirmation commits it (signed) to the tap's main branch and pushes. If a
+# check fails or you cancel, the tap is left unchanged: fix packaging/homebrew/
+# and run this again by hand.
 #
 # usage: scripts/update-tap.sh [VERSION]   (default: the version in the source)
 # TAP_DIR overrides the tap checkout (default: ~/repos/homebrew-tap).
@@ -62,7 +63,7 @@ if [ -z "$(git status --porcelain Formula/gtok.rb)" ]; then
   echo "Formula/gtok.rb is already at $version"
   exit 0
 fi
-make check || { restore; die "tap checks failed"; }
+make check || { restore; die "tap checks failed; tap left unchanged. Fix the cause, then run: scripts/update-tap.sh $version"; }
 git add --intent-to-add Formula/gtok.rb
 git --no-pager diff Formula/gtok.rb
 printf 'Commit and push gtok %s to the tap? [y/N] ' "$version"
@@ -72,4 +73,6 @@ if [ "$answer" != y ]; then
   die "cancelled; tap left unchanged"
 fi
 git commit --quiet --gpg-sign="$tap_key" -m "feat(gtok): update formula to $version" Formula/gtok.rb
-git push origin main
+git verify-commit HEAD >/dev/null 2>&1 || die "the new tap commit's signature did not verify; not pushing"
+git push --quiet origin main
+echo "Updated the tap to gtok $version"

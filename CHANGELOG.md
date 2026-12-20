@@ -1,0 +1,18 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-10
+
+### Added
+
+- First release: `--set`, `--unset`, `--move`, `--list` and running a command
+  with the tokens of one or more namespaces, installed from `sheatsley/tap` as
+  a formula that builds from source.
+
+[Unreleased]: https://github.com/sheatsley/gtok/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/sheatsley/gtok/releases/tag/v0.1.0
