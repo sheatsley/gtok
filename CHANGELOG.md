@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `--export FILE` writes every token to one file, encrypted to and signed by the
+  default GPG key, and `--import [--force] FILE` restores it, for backups and
+  for moving tokens to another Mac.
+
 ## [0.1.0] - 2026-12-10
 
 ### Added

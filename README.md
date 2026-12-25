@@ -76,6 +76,10 @@ gtok --move oldname github GITHUB_TOKEN
 
 # Remove a token
 gtok --unset github GITHUB_TOKEN
+
+# Back up every token to an encrypted file, and restore it
+gtok --export tokens.gpg
+gtok --import tokens.gpg
 ```
 
 | Command | Description |
@@ -85,6 +89,8 @@ gtok --unset github GITHUB_TOKEN
 | `gtok --unset NS VAR [VAR...]` | Remove tokens. |
 | `gtok --move FROM TO VAR [VAR...]` | Move tokens between namespaces without decrypting them. Refuses if `TO` already has the variable. |
 | `gtok --list [NS]` | List namespaces, variables, and creation dates. |
+| `gtok --export FILE` | Write every token to a new file, encrypted to and signed by your default GPG key. |
+| `gtok --import [--force] FILE` | Store every token from an export signed by your default GPG key. Existing tokens are only replaced with `--force`; otherwise a clash imports nothing. |
 | `gtok --help`, `gtok --version` | Show usage or version. |
 
 Namespaces may contain letters, digits, `.`, `_`, and `-`, and may not start
@@ -93,6 +99,21 @@ single command is an error.
 
 Each token is a Keychain item with service `gtok:<namespace>` and account
 `<VAR>`; the item's value is the GPG ciphertext.
+
+### Backup and transfer
+
+`--export` and `--import` keep a backup of your tokens or move them to another
+Mac that uses the same GPG key. Tokens stay encrypted throughout, and the file
+hides their names as well.
+
+On the other Mac, first import your GPG public key from a source you trust and
+connect the key's smartcard with `gpg --card-status`. `gpg -K` should then list
+the key; if it lists several, set `default-key` in `gpg.conf` to the same key on
+both Macs.
+
+An export is a snapshot. It can be opened for as long as the key exists, so
+delete it after a transfer, and make a new backup after replacing tokens:
+importing an old one with `--force` brings back the old values.
 
 ## Testing
 
@@ -111,7 +132,8 @@ arguments, and to limit plaintext exposure to the process that needs it.
 - The clipboard is cleared after each token is entered, so a pasted token does
   not remain on it.
 - Every stored token is GPG-encrypted. There is no plaintext storage mode.
-- No command prints a stored token.
+- No command prints a stored token, and exports contain only ciphertext.
+- An export is imported only if your default GPG key signed it.
 - Plaintext is exchanged with GPG only over pipes, never through arguments or
   temporary files.
 - Each token is exposed only to the command gtok launches.
@@ -132,7 +154,7 @@ arguments, and to limit plaintext exposure to the process that needs it.
 - **Upgrades require reauthorization.** A new gtok build has a new code
   signature, so macOS asks once before it can access existing items.
 - **Key loss means token loss.** Tokens are encrypted to a single key; if it is
-  lost, reissue the tokens with their providers.
+  lost, reissue the tokens with their providers. Exports need the same key.
 - **No system-wide disk guarantee.** gtok never writes plaintext to files, but
   GPG, macOS paging, and diagnostics are outside its control.
 

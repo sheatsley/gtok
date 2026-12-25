@@ -9,7 +9,13 @@
 import Foundation
 import Security
 
+// checks.sh builds a variant with GTOK_CHECK_STORE defined, whose items are
+// separate from real ones, to test --export and --import (which cover them all)
+#if GTOK_CHECK_STORE
+let servicePrefix = "gtok-check-store:"
+#else
 let servicePrefix = "gtok:"
+#endif
 let recordPrefix = Array("gtok1:".utf8)
 
 /// One stored token's metadata (never its value).

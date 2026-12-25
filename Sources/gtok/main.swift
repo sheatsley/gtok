@@ -32,6 +32,15 @@ case "--move":
 case "--list":
     guard arguments.count <= 2 else { usageError() }
     commandList(namespace: arguments.count == 2 ? arguments[1] : nil)
+case "--export":
+    guard arguments.count == 2, !arguments[1].hasPrefix("-") else { usageError() }
+    commandExport(path: arguments[1])
+case "--import":
+    var rest = Array(arguments.dropFirst())
+    let force = rest.first == "--force"
+    if force { rest.removeFirst() }
+    guard rest.count == 1, !rest[0].hasPrefix("-") else { usageError() }
+    commandImport(path: rest[0], force: force)
 case let option where option.hasPrefix("-"):
     fail("unknown option '\(option)'", status: 2)
 default:

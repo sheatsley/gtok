@@ -1,7 +1,10 @@
-// The commands: set, unset, move, list, and run.
+// The commands: set, unset, move, list, export, import, and run.
 
 import Darwin
 import Foundation
+
+// First line of an export's contents, before encryption
+let exportHeader = "gtok-export1"
 
 /// Store tokens in a namespace. Takes the namespace, the variable names, and
 /// whether existing values may be replaced. Every check runs before the first
@@ -96,6 +99,95 @@ func commandList(namespace: String?) {
         }
         let date = entry.created.map { formatter.string(from: $0) } ?? "unknown"
         print("  " + entry.variable.padding(toLength: width, withPad: " ", startingAt: 0) + date)
+    }
+}
+
+/// Write every stored token to a new file, encrypted to and signed by the
+/// user's own key. Takes the file's path. The tokens are never decrypted: the
+/// file wraps the ciphertext already in the Keychain, hiding the names too.
+func commandExport(path: String) {
+    // Refuse to replace a file before asking for anything
+    var info = stat()
+    guard lstat(path, &info) != 0 else { fail("'\(path)' already exists") }
+
+    // Collect the records, one "namespace variable base64" line each
+    let entries = keychainEntries(namespace: nil)
+    guard !entries.isEmpty else { fail("no tokens to export") }
+    requireImportableNames(entries.map { ($0.namespace, $0.variable) })
+    var bundle = exportHeader + "\n"
+    for entry in entries {
+        let ciphertext = keychainLoadCiphertext(namespace: entry.namespace, variable: entry.variable)
+        bundle += "\(entry.namespace) \(entry.variable) \(Data(ciphertext).base64EncodedString())\n"
+    }
+
+    // Seal the whole bundle before creating the file
+    writeNewFile(path: path, contents: gpgSeal(Array(bundle.utf8)))
+    note("exported \(entries.count) token(s) to \(path)")
+}
+
+/// Store every token from a file written by commandExport. Takes the file's
+/// path and whether existing values may be replaced. Nothing in the file is
+/// used until its signature is verified as the user's own, every check runs
+/// before the first write, and a failed write undoes the earlier ones.
+func commandImport(path: String, force: Bool) {
+    // Decrypt the bundle and verify who signed it
+    guard let file = FileManager.default.contents(atPath: path) else { fail("cannot read '\(path)'") }
+    let (contents, signedAt) = gpgOpenSealed([UInt8](file))
+
+    // Parse strictly: the header, then one record per line. The header also
+    // rejects anything else the user may have signed and encrypted.
+    let lines = String(decoding: contents, as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: false)
+    guard lines.count > 2, lines[0] == exportHeader, lines[lines.count - 1].isEmpty else { fail("not a gtok export") }
+    let tokens = lines[1..<(lines.count - 1)].map { line -> (namespace: String, variable: String, ciphertext: [UInt8]) in
+        let fields = line.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
+        guard fields.count == 3, let ciphertext = Data(base64Encoded: fields[2]) else { fail("malformed gtok export") }
+        return (fields[0], fields[1], [UInt8](ciphertext))
+    }
+    requireImportableNames(tokens.map { ($0.namespace, $0.variable) })
+    for token in tokens where recipientKeyIDs(token.ciphertext).isEmpty {
+        fail("\(token.namespace)/\(token.variable) in the export is not GPG ciphertext")
+    }
+    let formatter = DateFormatter()
+    formatter.dateFormat = "yyyy-MM-dd HH:mm"
+    note("export of \(tokens.count) token(s), signed by your key on \(formatter.string(from: signedAt))")
+
+    // Refuse to replace existing tokens unless --force was given
+    let existing = tokens.filter { keychainExists(namespace: $0.namespace, variable: $0.variable) }
+    if !existing.isEmpty && !force {
+        let names = existing.map { "\($0.namespace)/\($0.variable)" }
+        fail("already set: \(names.joined(separator: ", ")) (nothing imported; use --import --force to replace)")
+    }
+
+    // Read the values about to be replaced, so that they can be put back
+    var previous: [String: [UInt8]] = [:]
+    for token in existing {
+        previous["\(token.namespace)/\(token.variable)"] =
+            recordPrefix + keychainLoadCiphertext(namespace: token.namespace, variable: token.variable)
+    }
+
+    // Store the records; fail() runs the rollback steps if any write fails
+    for token in tokens {
+        let record = recordPrefix + token.ciphertext
+        if let old = previous["\(token.namespace)/\(token.variable)"] {
+            keychainUpdate(namespace: token.namespace, variable: token.variable, record: record)
+            rollback.append { keychainUpdate(namespace: token.namespace, variable: token.variable, record: old) }
+        } else {
+            keychainAdd(namespace: token.namespace, variable: token.variable, record: record)
+            rollback.append { keychainDelete(namespace: token.namespace, variable: token.variable) }
+        }
+    }
+    rollback = []
+    for token in tokens { note("imported \(token.namespace)/\(token.variable)") }
+}
+
+/// Require valid, distinct names in a bundle. Takes the namespace and variable
+/// of each token. Export checks too, so it never writes a file import refuses.
+func requireImportableNames(_ names: [(namespace: String, variable: String)]) {
+    for name in names where !isValidNamespace(name.namespace) || !isValidVariable(name.variable) {
+        fail("invalid token name '\(name.namespace)/\(name.variable)'")
+    }
+    guard Set(names.map { "\($0.namespace)/\($0.variable)" }).count == names.count else {
+        fail("a token is listed more than once")
     }
 }
 

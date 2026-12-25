@@ -25,7 +25,8 @@ Only the syntax check runs in Claude's VM; the rest need a Mac.
 - Build: `scripts/build.sh` (release build plus hardened-runtime ad-hoc
   signing; prints the binary path last). Extra arguments go to `swift build`.
 - Test: `./tests/checks.sh` (interactive acceptance suite; asks y/n for macOS
-  dialogs; uses throwaway `gtok-check*` namespaces and dummy tokens; exits
+  dialogs; uses throwaway `gtok-check*` namespaces and dummy tokens, and a
+  build with separate Keychain items for `--export` and `--import`; exits
   nonzero on any failure).
 - Install: `cp "$(swift build -c release --show-bin-path)/gtok" /opt/homebrew/bin/`
 - `make help` lists the shortcuts: `make build`, `make test`, `make clean`,
@@ -57,6 +58,12 @@ Only the syntax check runs in Claude's VM; the rest need a Mac.
 - `exec` into the launched command; the exit status is the command's.
 - Keychain records: service `gtok:<namespace>`, account `<VAR>`, value
   `gtok1:` followed by binary OpenPGP ciphertext.
+- An export is one OpenPGP message, encrypted to and signed by gpg's default key,
+  holding a `gtok-export1` line and then one `<namespace> <VAR> <base64
+  ciphertext>` line per token. Import uses nothing from a file before checking,
+  from gpg's status lines, that the default key signed it; a good signature by
+  any other key is refused. It validates everything before the first Keychain
+  write and undoes a partial import.
 - Namespaces match `[A-Za-z0-9._-]` and must not start with `-`.
 - Never rewrite history. The PoC binary committed in 497a853 stays.
 
@@ -96,7 +103,10 @@ Ryan's output covers the rest.
 - Keep the codebase small. Out of scope: GUI, notifications, audit logs,
   clipboard copying, `.env` import, sharing, sync, expiry enforcement,
   agent-specific code, a separate keychain, a config file, a `get` command,
-  a plaintext mode.
+  a plaintext mode. The one exception to sharing and sync is a manual
+  `--export`/`--import` of all tokens as one encrypted, signed file, for moving
+  them between Ryan's own Macs and as a backup; never in plaintext.
+  (Ryan, 2026-12-24)
 - gtok owns its formula in `sheatsley/homebrew-tap`. The template is
   `packaging/homebrew/gtok.rb`, and `scripts/update-tap.sh` publishes it.
 - The README's install path is `/opt/homebrew/bin`.

@@ -22,6 +22,8 @@ C=gtok-dummy-p5w8
 D=gtok-dummy-r4z6
 GPG=/opt/homebrew/bin/gpg
 LOG=$(mktemp -t gtok-check)
+XDIR=""
+XGTOK=""
 GTOK=""
 FAILED=0
 
@@ -44,6 +46,14 @@ cleanup() {
         "$GTOK" --unset "$NS3" TOKEN_C >/dev/null 2>&1
         "$GTOK" --unset "$NS4" TOKEN_C >/dev/null 2>&1
         "$GTOK" --unset "$NS_PIPE" PIPE_VAR >/dev/null 2>&1
+    fi
+    if [[ -n $XGTOK ]]; then
+        "$XGTOK" --unset "$NS" TOKEN_A >/dev/null 2>&1
+        "$XGTOK" --unset "$NS" TOKEN_B >/dev/null 2>&1
+    fi
+    if [[ -n $XDIR ]]; then
+        [[ -d $XDIR/gnupg ]] && GNUPGHOME=$XDIR/gnupg /opt/homebrew/bin/gpgconf --kill all
+        rm -rf "$XDIR"
     fi
     rm -rf "$LOG" /tmp/gtok-variant /tmp/gtok-variant-build /tmp/gtok-noruntime
 }
@@ -200,6 +210,59 @@ step "--unset"
 if "$GTOK" --unset "$NS2" TOKEN_C 2>/dev/null && ! exists "$NS2" TOKEN_C; then pass "removed TOKEN_C"; else fail "--unset failed"; fi
 if [[ $("$GTOK" --list 2>&1) != *"$NS2"* ]]; then pass "empty namespace no longer listed"; else fail "$NS2 still listed"; fi
 if ! "$GTOK" --unset "$NS2" TOKEN_C 2>/dev/null; then pass "removing a missing token is an error"; else fail "removing a missing token succeeded"; fi
+
+# Export and import cover every token, so they are tested in a build whose
+# Keychain items are separate from the real ones
+step "--export and --import"
+XDIR=$(mktemp -d /tmp/gtok-check.XXXXXX) || stop # short path: gpg-agent's socket goes in it
+XFILE=$XDIR/tokens.gpg
+say "Building a copy of gtok that can't see your real tokens; this takes a moment."
+out=$(./scripts/build.sh -Xswiftc -DGTOK_CHECK_STORE --build-path "$XDIR/build" 2>&1)
+XGTOK=$(printf '%s\n' "$out" | tail -1)
+if [[ -x $XGTOK ]]; then pass "built the separate copy"; else fail "could not build the separate copy"; XGTOK=""; stop; fi
+if ! "$XGTOK" --export "$XFILE" 2>/dev/null && [[ ! -e $XFILE ]]; then pass "exporting no tokens is an error"; else fail "exported without tokens"; fi
+say "Type $A for TOKEN_A, then $B for TOKEN_B (each twice)."
+if "$XGTOK" --set "$NS" TOKEN_A TOKEN_B 2>/dev/null; then pass "stored two tokens"; else fail "--set failed"; stop; fi
+say "Exporting signs with your GPG key, and importing decrypts with it. Approve pinentry / touch the YubiKey if asked."
+if "$XGTOK" --export "$XFILE"; then pass "exported"; else fail "--export failed"; stop; fi
+if [[ $(stat -f %Lp "$XFILE") == 600 ]]; then pass "only you can read the file"; else fail "file mode is $(stat -f %Lp "$XFILE")"; fi
+if ! LC_ALL=C grep -qaE "TOKEN_|gtok|$A|$B" "$XFILE"; then pass "the file shows no names or values"; else fail "NAMES OR VALUES READABLE IN THE FILE"; fi
+before=$(sha "$(base64 <"$XFILE")")
+err=$("$XGTOK" --export "$XFILE" 2>&1); rc=$?
+if [[ $rc != 0 && $err == *"already exists"* && $before == "$(sha "$(base64 <"$XFILE")")" ]]; then pass "refused to replace an existing file"; else fail "export over a file: rc=$rc, '$err'"; fi
+err=$("$XGTOK" --import "$XFILE" 2>&1); rc=$?
+if [[ $rc != 0 && $err == *"$NS/TOKEN_A, $NS/TOKEN_B"* && $err == *"--force"* ]]; then pass "refused to replace existing tokens without --force"; else fail "clashing import: rc=$rc, '$err'"; fi
+values() { "$XGTOK" "$NS" /bin/sh -c 'printf %s "$TOKEN_A,$TOKEN_B" | shasum -a 256 | cut -d" " -f1'; }
+"$XGTOK" --unset "$NS" TOKEN_A TOKEN_B 2>/dev/null
+if "$XGTOK" --import "$XFILE" && [[ $(values) == "$(sha "$A,$B")" ]]; then pass "restored both tokens into an empty store"; else fail "restore failed"; fi
+printf %s "$C" | pbcopy
+say "A newer value for TOKEN_A is on your clipboard. PASTE it (Cmd-V, then Enter) at both prompts."
+"$XGTOK" --set --force "$NS" TOKEN_A 2>/dev/null
+if [[ $(values) != "$(sha "$C,$B")" ]]; then fail "could not store the newer value"; fi
+if "$XGTOK" --import --force "$XFILE" 2>/dev/null && [[ $(values) == "$(sha "$A,$B")" ]]; then pass "--import --force replaced the newer value"; else fail "--import --force failed"; fi
+
+# Files the user's key didn't sign, made with two throwaway keys in a separate
+# GnuPG home (without the smartcard, so nothing here asks for the YubiKey)
+"$XGTOK" --unset "$NS" TOKEN_A TOKEN_B 2>/dev/null
+mkdir -m 700 "$XDIR/gnupg"
+echo disable-scdaemon >"$XDIR/gnupg/gpg-agent.conf"
+tgpg() { GNUPGHOME=$XDIR/gnupg "$GPG" --batch --quiet --trust-model always "$@" 2>/dev/null; }
+for name in own other; do tgpg --pinentry-mode loopback --passphrase '' --quick-generate-key "gtok-check-$name" default default never; done
+own=$(tgpg --with-colons --list-keys gtok-check-own | awk -F: '$1=="fpr"{print $10; exit}')
+echo "default-key $own" >"$XDIR/gnupg/gpg.conf"
+forged() { GNUPGHOME=$XDIR/gnupg "$XGTOK" --import "$1" 2>&1; }
+echo x | tgpg --recipient "$own" --encrypt >"$XDIR/unsigned"
+echo x | tgpg --recipient "$own" --local-user gtok-check-other --sign --encrypt >"$XDIR/other"
+echo x | tgpg --recipient "$own" --sign --encrypt >"$XDIR/unrelated"
+err=$(forged "$XDIR/unsigned")
+if [[ $err == *"refused: the file does not have"* ]]; then pass "refused an unsigned file"; else fail "unsigned file: '$err'"; fi
+err=$(forged "$XDIR/other")
+if [[ $err == *"refused: signed by key"* ]]; then pass "refused a file signed by another key in the keyring"; else fail "other signer: '$err'"; fi
+err=$(forged "$XDIR/unrelated")
+if [[ $err == *"not a gtok export"* ]]; then pass "refused an unrelated file signed by the right key"; else fail "unrelated file: '$err'"; fi
+head -c 200 "$XFILE" >"$XDIR/truncated"
+if ! "$XGTOK" --import "$XDIR/truncated" 2>/dev/null; then pass "refused a truncated file"; else fail "accepted a truncated file"; fi
+if [[ -z $("$XGTOK" --list) ]]; then pass "refused files stored nothing"; else fail "a refused file stored tokens"; fi
 
 # Hardened runtime: dyld should ignore DYLD_INSERT_LIBRARIES for the signed build
 step "Hardened runtime"

@@ -17,15 +17,22 @@ let usageText = """
            gtok --unset NAMESPACE VAR [VAR...]
            gtok --move FROM TO VAR [VAR...]
            gtok --list [NAMESPACE]
+           gtok --export FILE
+           gtok --import [--force] FILE
            gtok --help | --version
     """
 
-/// Print an error to stderr and exit. Takes the message and an exit status
-/// (1 by default; 2 for usage errors). Never returns. Messages must never
-/// contain token material.
+// Steps that undo the writes of an unfinished import, run by fail()
+var rollback: [() -> Void] = []
+
+/// Print an error to stderr, undo an unfinished import, and exit. Takes the
+/// message and an exit status (1 by default; 2 for usage errors). Never
+/// returns. Messages must never contain token material.
 func fail(_ message: String, status: Int32 = 1) -> Never {
     if clipboardPending { clearClipboard() }
     FileHandle.standardError.write(Data("gtok: \(message)\n".utf8))
+    // Removed before it runs, so a step that fails itself doesn't run again
+    while let undo = rollback.popLast() { undo() }
     exit(status)
 }
 
@@ -58,6 +65,23 @@ func isValidNamespace(_ name: String) -> Bool {
 func isValidVariable(_ name: String) -> Bool {
     guard let first = name.first, variableStartCharacters.contains(first) else { return false }
     return name.allSatisfy { variableCharacters.contains($0) }
+}
+
+/// Write a new file that only the user can read. Takes the path and the bytes.
+/// Never replaces a file or follows a symlink, and removes the file again if
+/// it can't be written completely.
+func writeNewFile(path: String, contents: [UInt8]) {
+    let descriptor = open(path, O_WRONLY | O_CREAT | O_EXCL, 0o600)
+    guard descriptor >= 0 else { fail("cannot create '\(path)': \(String(cString: strerror(errno)))") }
+    let file = FileHandle(fileDescriptor: descriptor)
+    do {
+        try file.write(contentsOf: Data(contents))
+        try file.synchronize()
+        try file.close()
+    } catch {
+        unlink(path)
+        fail("cannot write '\(path)': \(error.localizedDescription)")
+    }
 }
 
 /// Overwrite an array's bytes with zeros. Takes the array to wipe in place.
