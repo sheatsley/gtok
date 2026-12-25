@@ -39,11 +39,15 @@ Only the syntax check runs in Claude's VM; the rest need a Mac.
   GitHub release with the `CHANGELOG.md` section as notes, then runs
   `scripts/update-tap.sh X.Y.Z`. That verifies the tag and GitHub's tarball,
   fills in `packaging/homebrew/gtok.rb`, runs the tap's `make check`, shows the
-  diff, and commits (signed) and pushes the tap's `main` on confirmation.
-  `TAP_DIR` overrides the tap checkout (default `~/repos/homebrew-tap`). If the
-  tap step fails, the GitHub release is already out: fix `packaging/homebrew/`,
-  merge, and rerun `scripts/update-tap.sh X.Y.Z`. Then
-  `brew update && brew upgrade gtok`.
+  diff, and on confirmation pushes a signed commit to
+  `refs/for/main/gtok-X.Y.Z`, which opens a pull request in the tap. Gitea
+  merges it by itself once the security review passes (only while its merger
+  covers the tap); the script waits up to 15 minutes until GitHub's copy has
+  it. `TAP_DIR` overrides the tap checkout (default
+  `~/repos/homebrew-tap`). If the tap step fails, the GitHub release is already
+  out: fix `packaging/homebrew/`, merge, and rerun
+  `scripts/update-tap.sh X.Y.Z`, which updates the open pull request. Once it
+  has merged, `brew update && brew upgrade gtok`.
 - Every rebuild changes the code signature, so macOS shows one "Always Allow"
   Keychain prompt per stored token on next use.
 
@@ -108,7 +112,8 @@ Ryan's output covers the rest.
   them between Ryan's own Macs and as a backup; never in plaintext.
   (Ryan, 2026-12-24)
 - gtok owns its formula in `sheatsley/homebrew-tap`. The template is
-  `packaging/homebrew/gtok.rb`, and `scripts/update-tap.sh` publishes it.
+  `packaging/homebrew/gtok.rb`, and `scripts/update-tap.sh` publishes it through
+  a pull request, never by a push to the tap's `main`. (Ryan, 2026-12-25)
 - The README's install path is `/opt/homebrew/bin`.
 - Releases follow Ledgerdemain's flow (`make release`, a Keep a Changelog
   `CHANGELOG.md` with `[Unreleased]` at the top, GitHub releases with its notes),

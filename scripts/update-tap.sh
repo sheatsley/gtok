@@ -3,9 +3,12 @@
 # release.sh once the signed vVERSION tag has reached GitHub. It checks that
 # the tag is signed and that GitHub's tarball matches it, fills in
 # packaging/homebrew/gtok.rb, runs the tap's checks, shows the diff, and on
-# confirmation commits it (signed) to the tap's main branch and pushes. If a
-# check fails or you cancel, the tap is left unchanged: fix packaging/homebrew/
-# and run this again by hand.
+# confirmation pushes it as a signed commit that opens a pull request into the
+# tap's main (Gitea's refs/for/). Gitea merges that by itself once the security
+# review passes and copies main to GitHub, where Homebrew reads it; this waits
+# for that. The local main never keeps the commit, so if a check fails, you
+# cancel, or the merge doesn't come, the tap checkout is unchanged: fix the cause
+# and run this again by hand, which updates the pull request if it is still open.
 #
 # usage: scripts/update-tap.sh [VERSION]   (default: the version in the source)
 # TAP_DIR overrides the tap checkout (default: ~/repos/homebrew-tap).
@@ -25,6 +28,7 @@ restore() {
 }
 
 tap_key=D4FA4A5C5DA6CCB90433D9921A2405C9E6BFBE34
+tap_github=https://github.com/sheatsley/homebrew-tap.git
 tap_dir=${TAP_DIR:-$HOME/repos/homebrew-tap}
 version=${1:-$(sed -n 's/^let gtokVersion = "\([0-9.]*\)"$/\1/p' Sources/gtok/Support.swift)}
 tag="v$version"
@@ -50,6 +54,8 @@ cd "$tap_dir"
 [ "$(git symbolic-ref --short HEAD)" = main ] || die "$tap_dir is not on main"
 [ -z "$(git status --porcelain)" ] || die "$tap_dir has uncommitted changes"
 git pull --quiet --ff-only origin main
+base=$(git rev-parse HEAD)
+[ "$base" = "$(git rev-parse origin/main)" ] || die "$tap_dir has commits that are not on origin/main"
 # (the last VALIDSIG field is the primary key, which also covers its subkeys)
 status=$(git verify-commit --raw HEAD 2>&1) || die "tap HEAD has no good signature"
 echo "$status" | awk -v key="$tap_key" \
@@ -66,13 +72,31 @@ fi
 make check || { restore; die "tap checks failed; tap left unchanged. Fix the cause, then run: scripts/update-tap.sh $version"; }
 git add --intent-to-add Formula/gtok.rb
 git --no-pager diff Formula/gtok.rb
-printf 'Commit and push gtok %s to the tap? [y/N] ' "$version"
+printf 'Open a pull request for gtok %s in the tap? [y/N] ' "$version"
 read -r answer
 if [ "$answer" != y ]; then
   restore
   die "cancelled; tap left unchanged"
 fi
 git commit --quiet --gpg-sign="$tap_key" -m "feat(gtok): update formula to $version" Formula/gtok.rb
-git verify-commit HEAD >/dev/null 2>&1 || die "the new tap commit's signature did not verify; not pushing"
-git push --quiet origin main
+commit=$(git rev-parse HEAD)
+git verify-commit "$commit" >/dev/null 2>&1 \
+  || { git reset --quiet --hard "$base"; die "the new tap commit's signature did not verify; nothing pushed"; }
+
+# Open the pull request, or replace the commit in an open one for this version
+# (force-push affects only that pull request), then take the commit off main
+pushed=yes
+git push -o force-push origin "HEAD:refs/for/main/gtok-$version" || pushed=no
+git reset --quiet --hard "$base"
+[ "$pushed" = yes ] || die "the push failed; tap left unchanged. Fix the cause, then run: scripts/update-tap.sh $version"
+
+# Gitea merges the commit unchanged, so it is done once GitHub's main holds it
+echo "Waiting for the pull request to merge and reach GitHub (up to 15 minutes; Ctrl-C only stops the wait)..."
+tries=0
+until git fetch --quiet "$tap_github" main 2>/dev/null \
+  && git merge-base --is-ancestor "$commit" FETCH_HEAD; do
+  tries=$((tries + 1))
+  [ "$tries" -lt 90 ] || die "gtok $version is not in the tap on GitHub yet. Its pull request merges by itself once its security review passes; if main has moved on since, run: scripts/update-tap.sh $version"
+  sleep 10
+done
 echo "Updated the tap to gtok $version"
