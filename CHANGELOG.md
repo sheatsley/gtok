@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-25
+
 ### Added
 
 - `--export FILE` writes every token to one file, encrypted to and signed by the
@@ -20,5 +22,6 @@ All notable changes to this project are documented here. The format follows
   with the tokens of one or more namespaces, installed from `sheatsley/tap` as
   a formula that builds from source.
 
-[Unreleased]: https://github.com/sheatsley/gtok/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/sheatsley/gtok/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/sheatsley/gtok/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/sheatsley/gtok/releases/tag/v0.1.0

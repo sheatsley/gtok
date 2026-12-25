@@ -6,9 +6,9 @@ import Foundation
 // Version string. checks.sh builds a variant with GTOK_VARIANT defined to get
 // a binary whose code differs, to confirm the Keychain prompts for it.
 #if GTOK_VARIANT
-let gtokVersion = "0.1.0-variant"
+let gtokVersion = "0.2.0-variant"
 #else
-let gtokVersion = "0.1.0"
+let gtokVersion = "0.2.0"
 #endif
 
 let usageText = """
