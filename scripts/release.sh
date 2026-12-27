@@ -9,6 +9,8 @@
 set -euo pipefail
 
 REPO="sheatsley/gtok"
+# Signs the tag; scripts/update-tap.sh accepts no other key
+KEY="D4FA4A5C5DA6CCB90433D9921A2405C9E6BFBE34"
 
 die() { echo "error: $*" >&2; exit 1; }
 
@@ -45,7 +47,7 @@ NOTES="$(awk -v v="$VERSION" '
 env -u GH_TOKEN -u GITHUB_TOKEN tests/checks.sh || die "the checks failed; nothing was tagged"
 
 # Signed tag, checked, then pushed (only after the checks passed)
-git tag --sign "$TAG" -m "gtok $VERSION"
+git tag --local-user="$KEY" "$TAG" -m "gtok $VERSION"
 git tag --verify "$TAG" >/dev/null 2>&1 || { git tag --delete "$TAG" >/dev/null; die "the signature on tag $TAG did not verify; tag removed, nothing pushed"; }
 git push --quiet origin "$TAG"
 
@@ -74,7 +76,7 @@ gh release create "$TAG" \
     --notes "$NOTES" \
     --verify-tag
 
-# Point the Homebrew formula at the new release
-scripts/update-tap.sh "$VERSION"
+# Point the Homebrew formula at the new release, without the GitHub token
+env -u GH_TOKEN -u GITHUB_TOKEN scripts/update-tap.sh "$VERSION"
 
 echo "Released gtok $VERSION: https://github.com/$REPO/releases/tag/$TAG"

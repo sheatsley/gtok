@@ -19,15 +19,18 @@ Open work lives only in this repository's issues on Gitea, labeled `todo`,
 
 ## Commands
 
-Only the syntax check runs in Claude's VM; the rest need a Mac.
+Only the syntax check and `tests/update-tap.sh` run in Claude's VM; the rest
+need a Mac.
 
-- Syntax check of the scripts: `for f in scripts/*.sh tests/checks.sh; do bash -n "$f"; done`
+- Syntax check of the scripts: `for f in scripts/*.sh tests/*.sh; do bash -n "$f"; done`
 - Build: `scripts/build.sh` (release build plus hardened-runtime ad-hoc
   signing; prints the binary path last). Extra arguments go to `swift build`.
 - Test: `./tests/checks.sh` (interactive acceptance suite; asks y/n for macOS
   dialogs; uses throwaway `gtok-check*` namespaces and dummy tokens, and a
   build with separate Keychain items for `--export` and `--import`; exits
   nonzero on any failure).
+- Test of `scripts/update-tap.sh`: `./tests/update-tap.sh` (throwaway
+  repositories and keys and a stand-in for Gitea; touches nothing real).
 - Install: `cp "$(swift build -c release --show-bin-path)/gtok" /opt/homebrew/bin/`
 - `make help` lists the shortcuts: `make build`, `make test`, `make clean`,
   `make release VERSION=X.Y.Z`.
@@ -37,8 +40,9 @@ Only the syntax check runs in Claude's VM; the rest need a Mac.
   `tests/checks.sh` without the token, makes a signed `vX.Y.Z` tag and pushes
   it to Gitea, waits until Gitea has passed it on to GitHub, publishes the
   GitHub release with the `CHANGELOG.md` section as notes, then runs
-  `scripts/update-tap.sh X.Y.Z`. That verifies the tag and GitHub's tarball,
-  fills in `packaging/homebrew/gtok.rb`, runs the tap's `make check`, shows the
+  `scripts/update-tap.sh X.Y.Z` without the token. That requires a clean `main`
+  in sync with Gitea, verifies that Ryan's key signed the tag and that GitHub's
+  tarball matches it, fills in `packaging/homebrew/gtok.rb`, runs the tap's `make check`, shows the
   diff, and on confirmation pushes a signed commit to
   `refs/for/main/gtok-X.Y.Z`, which opens a pull request in the tap. Gitea
   merges it by itself once the security review passes (only while its merger
