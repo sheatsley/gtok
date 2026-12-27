@@ -115,6 +115,11 @@ An export is a snapshot. It can be opened for as long as the key exists, so
 delete it after a transfer, and make a new backup after replacing tokens:
 importing an old one with `--force` brings back the old values.
 
+gtok imports an export only while the key that signed it is valid and is your
+default key. Make a new backup before a key or signing subkey expires (or extend
+its expiry date), and after you replace or revoke one. Leave `local-user` out of
+`gpg.conf`: it adds a second signature, and gtok refuses an export with two.
+
 ## Testing
 
 `./tests/checks.sh` builds gtok and runs interactive acceptance tests against
