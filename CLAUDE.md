@@ -81,9 +81,22 @@ These can't be done in Claude's VM. Give the exact command, say in the pull
 request which of them a change needs, and work from the output Ryan pastes.
 
 - Building and testing a pull request that changes code, before merging it, on
-  a Mac with the YubiKey inserted:
-  `cd ~/repos/gtok && git fetch origin && git switch --detach origin/claude/<topic> && ./tests/checks.sh`,
-  then `git switch main`.
+  a Mac with the YubiKey inserted. This runs the branch's code as Ryan
+  (`Package.swift`, `scripts/`, `tests/` and gtok itself), so he reads all of
+  its diff first, then tests it in a throwaway clone, never in `~/repos/gtok`,
+  where releases are built:
+
+  ```sh
+  cd ~/repos/gtok && git fetch origin
+  git diff origin/main...origin/claude/<topic>
+  # Only if all of that is fine:
+  TRY="$(mktemp -d)" && git clone -q . "$TRY" &&
+    git -C "$TRY" fetch -q origin refs/remotes/origin/claude/<topic> &&
+    git -C "$TRY" switch -q --detach FETCH_HEAD && (cd "$TRY" && ./tests/checks.sh)
+  ```
+
+  The clone gets the commit whose diff he read, even if the branch has moved
+  on. Name both steps whenever a pull request needs this test.
 - Anything that uses gtok itself, the login Keychain, gpg with Ryan's key, or a
   stored token.
 - Releases: Claude's pull request sets `gtokVersion` (both lines) in
@@ -126,6 +139,8 @@ Ryan's output covers the rest.
 - No Apple Developer account for now, so no data-protection (iCloud) keychain,
   stable signing or homebrew-core: gtok stays ad-hoc signed with its records in
   the login Keychain. (Ryan, 2026-12-19)
+- An unmerged branch is tested on Ryan's Mac only after he has read all of its
+  diff, not under a separate macOS user. (Ryan, 2026-12-27)
 - Ideas beyond the ask are proposed to Ryan, never added on their own.
 - The README is public-facing, professional and concise: no design-decision
   notes, and no list of "things gtok can't reach".
