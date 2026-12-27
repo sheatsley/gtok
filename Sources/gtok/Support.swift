@@ -25,21 +25,39 @@ let usageText = """
 // Steps that undo the writes of an unfinished import, run by fail()
 var rollback: [() -> Void] = []
 
+// Set by a signal once catchInterrupts() has run
+var interrupted: sig_atomic_t = 0
+
+/// Make Ctrl-C, a closed terminal, and a termination request set a flag instead
+/// of ending gtok, until it exits. A closed stderr doesn't end it either, so
+/// that fail() can still undo an import.
+func catchInterrupts() {
+    interrupted = 0
+    signal(SIGPIPE, SIG_IGN)
+    for number in [SIGINT, SIGTERM, SIGHUP] { signal(number) { _ in interrupted = 1 } }
+}
+
+/// Fail if a signal has arrived since catchInterrupts().
+func failIfInterrupted() {
+    if interrupted != 0 { fail("interrupted; nothing imported") }
+}
+
 /// Print an error to stderr, undo an unfinished import, and exit. Takes the
 /// message and an exit status (1 by default; 2 for usage errors). Never
 /// returns. Messages must never contain token material.
 func fail(_ message: String, status: Int32 = 1) -> Never {
     if clipboardPending { clearClipboard() }
-    FileHandle.standardError.write(Data("gtok: \(message)\n".utf8))
+    note(message)
     // Removed before it runs, so a step that fails itself doesn't run again
     while let undo = rollback.popLast() { undo() }
     exit(status)
 }
 
 /// Print an informational line to stderr. Takes the message. stderr keeps
-/// stdout clean for commands whose output is meant to be read or piped.
+/// stdout clean for commands whose output is meant to be read or piped. A write
+/// that fails (the terminal is gone) is ignored.
 func note(_ message: String) {
-    FileHandle.standardError.write(Data("gtok: \(message)\n".utf8))
+    try? FileHandle.standardError.write(contentsOf: Data("gtok: \(message)\n".utf8))
 }
 
 /// Print the usage text to stderr and exit with status 2. Never returns.

@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- Settle sheatsley/security#139, #557 and #667.
+
 ## [0.2.0] - 2026-12-25
 
 ### Added

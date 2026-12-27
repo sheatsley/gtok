@@ -128,7 +128,8 @@ func commandExport(path: String) {
 /// Store every token from a file written by commandExport. Takes the file's
 /// path and whether existing values may be replaced. Nothing in the file is
 /// used until its signature is verified as the user's own, every check runs
-/// before the first write, and a failed write undoes the earlier ones.
+/// before the first write, and a failed write or a signal undoes the earlier
+/// ones.
 func commandImport(path: String, force: Bool) {
     // Decrypt the bundle and verify who signed it
     guard let file = FileManager.default.contents(atPath: path) else { fail("cannot read '\(path)'") }
@@ -165,8 +166,12 @@ func commandImport(path: String, force: Bool) {
             recordPrefix + keychainLoadCiphertext(namespace: token.namespace, variable: token.variable)
     }
 
-    // Store the records; fail() runs the rollback steps if any write fails
+    // Store the records; fail() runs the rollback steps if any write fails. A
+    // signal only sets a flag, so it can't end gtok between a write and its undo
+    // step: it takes effect after the write, or once its macOS dialog is answered.
+    catchInterrupts()
     for token in tokens {
+        failIfInterrupted()
         let record = recordPrefix + token.ciphertext
         if let old = previous["\(token.namespace)/\(token.variable)"] {
             keychainUpdate(namespace: token.namespace, variable: token.variable, record: record)
@@ -176,6 +181,7 @@ func commandImport(path: String, force: Bool) {
             rollback.append { keychainDelete(namespace: token.namespace, variable: token.variable) }
         }
     }
+    failIfInterrupted()
     rollback = []
     for token in tokens { note("imported \(token.namespace)/\(token.variable)") }
 }
@@ -215,14 +221,20 @@ func commandRun(namespaceList: String, command: [String]) -> Never {
         }
     }
 
-    // Decrypt each token and copy it into the environment, wiping our copies
+    // Decrypt every token before setting any, so that no gpg process (or an
+    // agent it starts) inherits one
+    var values: [[CChar]] = []
     for entry in selected {
         var plaintext = gpgDecrypt(keychainLoadCiphertext(namespace: entry.namespace, variable: entry.variable))
         guard !plaintext.contains(0) else { fail("\(entry.namespace)/\(entry.variable) contains a NUL byte") }
-        var cValue = plaintext.map { CChar(bitPattern: $0) } + [0]
-        let status = setenv(entry.variable, &cValue, 1)
-        wipe(&cValue)
+        values.append(plaintext.map { CChar(bitPattern: $0) } + [0])
         wipe(&plaintext)
+    }
+
+    // Copy them into the environment, wiping our copies
+    for (index, entry) in selected.enumerated() {
+        let status = setenv(entry.variable, values[index], 1)
+        wipe(&values[index])
         guard status == 0 else { fail("could not set \(entry.variable)") }
     }
 

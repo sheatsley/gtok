@@ -245,7 +245,7 @@ if "$XGTOK" --import --force "$XFILE" 2>/dev/null && [[ $(values) == "$(sha "$A,
 # GnuPG home (without the smartcard, so nothing here asks for the YubiKey)
 "$XGTOK" --unset "$NS" TOKEN_A TOKEN_B 2>/dev/null
 mkdir -m 700 "$XDIR/gnupg"
-echo disable-scdaemon >"$XDIR/gnupg/gpg-agent.conf"
+printf 'disable-scdaemon\npinentry-program %s\n' "$XDIR/pinentry" >"$XDIR/gnupg/gpg-agent.conf"
 tgpg() { GNUPGHOME=$XDIR/gnupg "$GPG" --batch --quiet --trust-model always "$@" 2>/dev/null; }
 for name in own other; do tgpg --pinentry-mode loopback --passphrase '' --quick-generate-key "gtok-check-$name" default default never; done
 own=$(tgpg --with-colons --list-keys gtok-check-own | awk -F: '$1=="fpr"{print $10; exit}')
@@ -263,6 +263,55 @@ if [[ $err == *"not a gtok export"* ]]; then pass "refused an unrelated file sig
 head -c 200 "$XFILE" >"$XDIR/truncated"
 if ! "$XGTOK" --import "$XDIR/truncated" 2>/dev/null; then pass "refused a truncated file"; else fail "accepted a truncated file"; fi
 if [[ -z $("$XGTOK" --list) ]]; then pass "refused files stored nothing"; else fail "a refused file stored tokens"; fi
+
+# More imports with the throwaway key: records made here, so nothing is typed.
+# bundle VAR=RECIPIENT... prints a signed export whose values are $A
+bundle() {
+    local item
+    { echo gtok-export1
+      for item in "$@"; do echo "$NS ${item%%=*} $(printf %s "$A" | tgpg --recipient "${item#*=}" --encrypt | base64 | tr -d '\n')"; done
+    } | tgpg --recipient "$own" --sign --encrypt
+}
+
+# No gpg process may have a token in its environment. The second token's key has
+# a passphrase, and the stand-in pinentry lists gpg's environment when asked for it
+cat >"$XDIR/pinentry" <<END
+#!/bin/sh
+ps -Eww -x -o command | grep -e '--decrypt' | grep GTOK_CHECK_MARKER >"$XDIR/gpg-environment"
+exit 1
+END
+chmod +x "$XDIR/pinentry"
+tgpg --pinentry-mode loopback --passphrase "$B" --quick-generate-key gtok-check-locked default default never
+GNUPGHOME=$XDIR/gnupg /opt/homebrew/bin/gpgconf --kill gpg-agent # forgets the passphrase
+bundle TOKEN_A="$own" TOKEN_B=gtok-check-locked >"$XDIR/two-keys"
+forged "$XDIR/two-keys" >/dev/null
+GTOK_CHECK_MARKER=1 GNUPGHOME=$XDIR/gnupg "$XGTOK" "$NS" /usr/bin/true 2>/dev/null
+if [[ ! -s $XDIR/gpg-environment ]]; then
+    fail "could not see the environment of gpg while it decrypts"
+elif grep -q -e "$A" -e TOKEN_A= "$XDIR/gpg-environment"; then
+    fail "TOKEN VISIBLE IN GPG'S ENVIRONMENT"
+else
+    pass "gpg never has a token in its environment"
+fi
+"$XGTOK" --unset "$NS" TOKEN_A TOKEN_B 2>/dev/null
+
+# A signal during an import undoes it. The import is made long enough to hit
+bulk=()
+for i in $(seq 1000 1999); do bulk+=("BULK_$i"); done
+record=$(printf %s "$A" | tgpg --recipient "$own" --encrypt | base64 | tr -d '\n')
+{ echo gtok-export1; for v in "${bulk[@]}"; do echo "$NS $v $record"; done; } | tgpg --recipient "$own" --sign --encrypt >"$XDIR/bulk"
+GNUPGHOME=$XDIR/gnupg "$XGTOK" --import "$XDIR/bulk" 2>"$LOG" &
+pid=$!
+while kill -0 "$pid" 2>/dev/null && [[ -z $("$XGTOK" --list) ]]; do :; done
+kill -TERM "$pid" 2>/dev/null
+wait "$pid"; rc=$?
+left=$("$XGTOK" --list | grep -c BULK_)
+if [[ $rc == 1 && $left == 0 ]] && grep -q interrupted "$LOG"; then
+    pass "an interrupted import is undone"
+else
+    fail "interrupted import: rc=$rc, $left of ${#bulk[@]} tokens left (rc=0 means it finished before the signal)"
+    "$XGTOK" --list | awk '/BULK_/{print $1}' | while read -r v; do "$XGTOK" --unset "$NS" "$v" 2>/dev/null; done
+fi
 
 # Hardened runtime: dyld should ignore DYLD_INSERT_LIBRARIES for the signed build
 step "Hardened runtime"
