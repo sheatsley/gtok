@@ -51,7 +51,8 @@ need a Mac.
   `~/repos/homebrew-tap`). If the tap step fails, the GitHub release is already
   out: fix `packaging/homebrew/`, merge, and rerun
   `scripts/update-tap.sh X.Y.Z`, which updates the open pull request. Once it
-  has merged, `brew update && brew upgrade gtok`.
+  has merged, `brew-upgrade gtok`, a command from Ryan's dotfiles that checks
+  the tap's signature before upgrading.
 - Every rebuild changes the code signature, so macOS shows one "Always Allow"
   Keychain prompt per stored token on next use.
 
@@ -103,7 +104,7 @@ request which of them a change needs, and work from the output Ryan pastes.
   `Sources/gtok/Support.swift` to X.Y.Z and moves `[Unreleased]` in
   `CHANGELOG.md` to `[X.Y.Z] - YYYY-MM-DD` with its compare link; once it's
   merged, from an up-to-date `main`: `gtok github make release VERSION=X.Y.Z`,
-  then `brew update && brew upgrade gtok`.
+  then `brew-upgrade gtok`.
 - Everything that publishes to `sheatsley/homebrew-tap`. Claude changes the
   formula only through `packaging/homebrew/gtok.rb` here.
 - Approving a changed `Brewfile`: the dotfiles pin its SHA-256, so call out
